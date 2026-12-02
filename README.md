@@ -1,8 +1,10 @@
 # CurseForge 整合包打包工具
 
-把 **PCL2（Plain Craft Launcher 2）版本目录**里的整合包，一键打包成 **CurseForge 可发布的整合包**（`manifest.json` + `overrides/` 的 zip）。
+把**任意 Minecraft 实例目录**里的整合包，一键打包成 **CurseForge 可发布的整合包**（`manifest.json` + `overrides/` 的 zip）。
 
-PCL 本身只能导出 Modrinth 格式（`.mrpack`），对 CurseForge 是「只进不出」。这个工具补上了导出的那一半：扫描 `mods` → 算 CurseForge 指纹 → 查 projectID/fileID → 生成 `manifest.json` → 打包。
+适用 PCL / HMCL / Prism Launcher / ATLauncher / 原版 `.minecraft` 等**任何**带 `mods` 目录的实例，不绑定某个启动器。
+
+常见启动器只能导出 Modrinth 格式（`.mrpack`），对 CurseForge 是「只进不出」。这个工具补上了导出的那一半：扫描 `mods` → 算 CurseForge 指纹 → 查 projectID/fileID → 生成 `manifest.json` → 打包。
 
 ---
 
@@ -19,7 +21,8 @@ PCL 本身只能导出 Modrinth 格式（`.mrpack`），对 CurseForge 是「只
 ## 功能
 
 - **双击即用**：`制作CurseForge整合包.cmd` 自动调用 PowerShell 7
-- **自动识别加载器**：Forge / NeoForge / Fabric / Quilt；优先读版本 json，回退 `PCL\Setup.ini`
+- **自动识别加载器**：Forge / NeoForge / Fabric / Quilt；优先读版本 json，回退 `PCL\Setup.ini`（仅 PCL 实例有）
+- **不绑定启动器**：PCL / HMCL / Prism / ATLauncher / 原版 `.minecraft` 都能用
 - **指纹识别 mod**：MurmurHash2（seed=1，剔除 `\t \n \r 空格`），与 CurseForge 官方算法逐字节一致
 - **只写 ID 不重复打包**：命中 CurseForge 的 mod 只写 `projectID` / `fileID`，由 CF 下载
 - **目录 / 文件勾选**：列出所有可打包的顶层目录**和顶层文件**（`options.txt`、`servers.dat` 等）及大小
@@ -46,13 +49,18 @@ PCL 本身只能导出 Modrinth 格式（`.mrpack`），对 CurseForge 是「只
 ## 快速开始
 
 1. 下载本仓库（Code → Download ZIP，或 `git clone`）
-2. 把 `制作CurseForge整合包.ps1`、`制作CurseForge整合包.cmd` 复制到 **PCL 版本目录**（与 `mods` 同级）：
+2. 把 `制作CurseForge整合包.ps1`、`制作CurseForge整合包.cmd` 复制到**实例的游戏目录**（与 `mods` 同级），例如：
    ```
-   .minecraft\versions\你的整合包\
+   实例目录\
    ├─ mods\
    ├─ 制作CurseForge整合包.cmd   ← 双击这个
    └─ 制作CurseForge整合包.ps1
    ```
+   常见位置：
+   - PCL（开版本隔离）：`.minecraft\versions\<实例名>\`
+   - HMCL：`.minecraft\versions\<实例名>\`（或实例的 `.minecraft`）
+   - Prism / MultiMC：`instances\<实例名>\.minecraft\`
+   - 原版 / 未隔离：`.minecraft\`
 3. 双击 `制作CurseForge整合包.cmd`
 4. 首次运行会让你粘贴 API Key（见下一节）
 5. 在菜单里填作者 / 版本号 / 名称，勾选要打包的文件夹，选 `[6]` 打包
@@ -159,7 +167,7 @@ pwsh -File .\制作CurseForge整合包.ps1 -ApiKey "$2a$10$..." -Yes
 
 ## 工作原理
 
-1. 从版本 json（或 `PCL\Setup.ini`）读出 **Minecraft 版本 + 加载器版本**
+1. 从版本 json（或 `PCL\Setup.ini`，仅 PCL 实例有）读出 **Minecraft 版本 + 加载器版本**
 2. 对 `mods\*.jar` 逐个计算 CurseForge 指纹：去掉 `\t \n \r 空格` 字节后做 MurmurHash2（seed=1）
 3. `POST https://api.curseforge.com/v1/fingerprints/432` 换取 `projectID` / `fileID`
 4. `POST /v1/mods` 校验项目状态，剔除未过审 / 已下架
@@ -186,13 +194,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\制作CurseForge整合包.ps1
 ```
 
 **Q：`options.txt` 没出现在列表里**
-A：它只在版本目录**确实存在**时才列出。PCL 开了版本隔离时它在 `versions\<名字>\options.txt`。
+A：它只在实例目录**确实存在**时才列出。开版本隔离时它通常在 `versions\<实例名>\options.txt`，未隔离时在 `.minecraft\options.txt`。
 
 **Q：某个 mod 显示「未收录」**
 A：说明 CurseForge 指纹库里没有这个 jar（自己改过、或作者没传 CF）。它会被放进 `overrides\mods\` 随包分发。
 
-**Q：push 报 `schannel: failed to receive handshake`**
-A：本机 git 配了代理。用 `git -c http.proxy= -c https.proxy= push` 直连。
+**Q：我这个启动器能用吗**
+A：只要实例目录下有 `mods\`，且能找到版本 json（或 PCL 的 `PCL\Setup.ini`），就能用。Prism / HMCL / ATLauncher / 原版都可以。
 
 ---
 
@@ -201,18 +209,8 @@ A：本机 git 配了代理。用 `git -c http.proxy= -c https.proxy= push` 直�
 - zip 内只含 `manifest.json`、`modlist.html`、`overrides\`；**空文件夹不会写入**
 - 只处理 `.jar` / `.litemod`；`.jar.disabled` 会跳过
 - 版本 json 与 `PCL\Setup.ini` 都读不到加载器时直接报错退出
-- 不做 Modrinth 导出（PCL 自带）
+- 不做 Modrinth 导出（多数启动器自带）
 - 不校验 mod 之间的依赖关系（CurseForge 上传时会检查）
-
----
-
-## 维护：一键推送（仅仓库维护者用）
-
-```
-一键推送.cmd
-```
-
-`git add -A` → 有变更就自动提交 → 直连推送 `origin`，全程无确认。也可 `pwsh -File .\push.ps1 -Message "fix: xxx"`。
 
 ---
 

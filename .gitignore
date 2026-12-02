@@ -6,6 +6,10 @@ config.json
 # 生成的整合包
 *.zip
 
+# 仓库维护用的推送脚本（本地保留，不发布）
+push.ps1
+一键推送.cmd
+
 # 系统 / 编辑器杂项
 .DS_Store
 Thumbs.db

@@ -1,13 +1,15 @@
 #Requires -Version 7.0
 <#
 =====================================================================
-  PCL 实例 -> CurseForge 整合包 制作脚本
+  Minecraft 实例 -> CurseForge 整合包 制作脚本
 =====================================================================
-  放在版本目录（与 mods 同级）即可。双击 "制作CurseForge整合包.cmd" 运行。
+  放在实例的游戏目录（与 mods 同级）即可。双击 "制作CurseForge整合包.cmd" 运行。
+  适用于 PCL / HMCL / Prism / ATLauncher / 原版 .minecraft 等任意实例，
+  只要该目录下有 mods 和版本 json（或 PCL\Setup.ini）即可。
 
   工作流程：
     1. 自动识别 Minecraft 版本 / 模组加载器版本（Forge / NeoForge /
-       Fabric / Quilt），来源优先级：版本 json > PCL\Setup.ini
+       Fabric / Quilt），来源优先级：版本 json > PCL\Setup.ini（若存在）
     2. 扫描 mods\*.jar，逐个计算 CurseForge 指纹（MurmurHash2, seed=1,
        剔除 \t \n \r 空格 这些字节）—— 与 CurseForge 官方算法一致
     3. 调用 CurseForge 指纹接口，把 jar 换成 projectID / fileID
@@ -329,7 +331,7 @@ function Get-VersionInfo {
         if (-not $info.mcVersion -and $vj.id -match '^(1\.\d+(?:\.\d+)?)') { $info.mcVersion = $matches[1] }
     }
 
-    # 2) PCL\Setup.ini 兜底 / 补齐
+    # 2) PCL\Setup.ini 兜底 / 补齐（仅 PCL 实例会有这个文件）
     $setup = Join-Path $InstanceRoot 'PCL\Setup.ini'
     if (Test-Path -LiteralPath $setup) {
         $lines = Get-Content -LiteralPath $setup -Encoding UTF8
@@ -499,11 +501,11 @@ function New-ModpackZip {
 # =====================================================================
 # 主流程
 # =====================================================================
-Write-Title 'PCL 实例 -> CurseForge 整合包'
+Write-Title 'Minecraft 实例 -> CurseForge 整合包'
 Write-Info "实例目录：$InstanceRoot"
 
 if (-not (Test-Path -LiteralPath (Join-Path $InstanceRoot 'mods'))) {
-    Write-Err2 "没找到 mods 文件夹。请把脚本放在版本目录（与 mods 同级）再运行。"
+    Write-Err2 "没找到 mods 文件夹。请把脚本放在实例的游戏目录（与 mods 同级）再运行。"
     exit 1
 }
 
@@ -511,7 +513,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $InstanceRoot 'mods'))) {
 Write-Step '识别 Minecraft 版本与模组加载器...'
 $ver = Get-VersionInfo
 if (-not $ver.mcVersion) {
-    Write-Err2 '无法识别 Minecraft 版本。请检查版本 json 或 PCL\Setup.ini。'
+    Write-Err2 '无法识别 Minecraft 版本。请检查版本 json（或 PCL\Setup.ini，仅 PCL 实例有）。'
     if (-not $Yes) { Read-Host '按回车退出' | Out-Null }
     exit 1
 }
